@@ -250,11 +250,34 @@ const PublicAssetView = () => {
                         </div>
                     </div>
 
-                    {/* Read-only notice for Public QR View */}
-                    <div className="pt-4 text-center">
-                        <p className="text-xs text-gray-400">
-                            Read-only verification view. Authorized officers must use the IgnisGuard portal to log inspections.
-                        </p>
+                    {/* Action Buttons: Hidden for Public; Shown only after Officer Login */}
+                    <div className="pt-6 text-center space-y-3">
+                        {(isLoggedIn && (currentUser?.role === 'superadmin' || currentUser?.company_id === asset.company_id)) ? (
+                            <>
+                                <button
+                                    onClick={handleInspect}
+                                    className="w-full py-3 bg-brand-600 hover:bg-brand-500 text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-brand-500/20 transition-all">
+                                    <Wrench className="w-5 h-5" />
+                                    New Inspection
+                                </button>
+                                {/* Edit Button (Admin Only) */}
+                                {lastInspection && currentUser?.role === 'admin' && (
+                                    <button
+                                        onClick={handleEditInspection}
+                                        className="w-full py-3 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-xl font-bold flex items-center justify-center gap-2 transition-all">
+                                        <Wrench className="w-4 h-4" />
+                                        Edit / Re-Submit (Correction)
+                                    </button>
+                                )}
+                            </>
+                        ) : !isLoggedIn ? (
+                            <button
+                                onClick={handleLogin}
+                                className="text-brand-600 text-sm font-medium hover:underline flex items-center justify-center gap-2 mx-auto">
+                                <LogIn className="w-4 h-4" />
+                                Officer Login
+                            </button>
+                        ) : null}
                     </div>
                 </div>
             </div>
@@ -271,6 +294,15 @@ const PublicAssetView = () => {
                                 </p>
                             </div>
                             <div className="flex items-center gap-2">
+                                {isLoggedIn && currentUser?.role === 'admin' && (
+                                    <button
+                                        onClick={handleEditInspection}
+                                        className="p-2 text-brand-600 hover:bg-brand-50 rounded-full transition-colors"
+                                        title="Edit Inspection Record"
+                                    >
+                                        <Edit className="w-5 h-5" />
+                                    </button>
+                                )}
                                 <button onClick={() => setShowChecklist(false)} className="p-2 bg-gray-200 rounded-full hover:bg-gray-300">
                                     <svg className="w-5 h-5 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                                 </button>
