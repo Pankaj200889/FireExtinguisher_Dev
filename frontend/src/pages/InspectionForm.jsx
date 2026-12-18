@@ -5,6 +5,7 @@ import api from '../lib/api';
 import { CHECKLISTS } from '../lib/checklists';
 import { formatDateMMDDYYYY } from '../lib/dateUtils';
 import CameraCapture from '../components/CameraCapture';
+import DateInput from '../components/DateInput';
 
 const InspectionForm = () => {
     const { id } = useParams(); // Treat as SERIAL NUMBER
@@ -529,47 +530,47 @@ const InspectionForm = () => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div>
                                         <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Pressure Tested On</label>
-                                        <input type="date" name="last_hydro_test_date" value={maintenance.last_hydro_test_date} onChange={handleMaintenanceChange} className="w-full bg-slate-900 border border-gray-700 rounded-lg p-3 text-sm focus:border-brand-500 outline-none transition-colors" />
+                                        <DateInput name="last_hydro_test_date" value={maintenance.last_hydro_test_date} onChange={handleMaintenanceChange} />
                                     </div>
                                     <div>
                                         <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Next Pressure Test</label>
-                                        <input type="date" name="next_hydro_test_due" value={maintenance.next_hydro_test_due} onChange={handleMaintenanceChange} className="w-full bg-slate-900 border border-gray-700 rounded-lg p-3 text-sm focus:border-brand-500 outline-none transition-colors" />
+                                        <DateInput name="next_hydro_test_due" value={maintenance.next_hydro_test_due} onChange={handleMaintenanceChange} />
                                     </div>
                                     <div>
                                         <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Hose Replaced On</label>
-                                        <input type="date" name="last_refilled_date" value={maintenance.last_refilled_date} onChange={handleMaintenanceChange} className="w-full bg-slate-900 border border-gray-700 rounded-lg p-3 text-sm focus:border-brand-500 outline-none transition-colors" />
+                                        <DateInput name="last_refilled_date" value={maintenance.last_refilled_date} onChange={handleMaintenanceChange} />
                                     </div>
                                     <div>
                                         <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Next Hose Replacement</label>
-                                        <input type="date" name="next_refill_due" value={maintenance.next_refill_due} onChange={handleMaintenanceChange} className="w-full bg-slate-900 border border-gray-700 rounded-lg p-3 text-sm focus:border-brand-500 outline-none transition-colors" />
+                                        <DateInput name="next_refill_due" value={maintenance.next_refill_due} onChange={handleMaintenanceChange} />
                                     </div>
                                 </div>
                             ) : (
                                 <>
                                     <div>
                                         <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Date of Discharge</label>
-                                        <input type="date" name="discharge_date" value={maintenance.discharge_date} onChange={handleMaintenanceChange} className="w-full bg-slate-900 border border-gray-700 rounded-lg p-3 text-sm focus:border-brand-500 outline-none transition-colors" />
+                                        <DateInput name="discharge_date" value={maintenance.discharge_date} onChange={handleMaintenanceChange} />
                                     </div>
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <div>
                                             <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Hydro Pressure Tested On</label>
-                                            <input type="date" name="last_hydro_test_date" value={maintenance.last_hydro_test_date} onChange={handleMaintenanceChange} className="w-full bg-slate-900 border border-gray-700 rounded-lg p-3 text-sm focus:border-brand-500 outline-none transition-colors" />
+                                            <DateInput name="last_hydro_test_date" value={maintenance.last_hydro_test_date} onChange={handleMaintenanceChange} />
                                         </div>
                                         <div>
                                             <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Next Due Hydro Pressure Test</label>
-                                            <input type="date" name="next_hydro_test_due" value={maintenance.next_hydro_test_due} onChange={handleMaintenanceChange} className="w-full bg-slate-900 border border-gray-700 rounded-lg p-3 text-sm focus:border-brand-500 outline-none transition-colors" />
+                                            <DateInput name="next_hydro_test_due" value={maintenance.next_hydro_test_due} onChange={handleMaintenanceChange} />
                                         </div>
                                     </div>
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <div>
                                             <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Refilled On</label>
-                                            <input type="date" name="last_refilled_date" value={maintenance.last_refilled_date} onChange={handleMaintenanceChange} className="w-full bg-slate-900 border border-gray-700 rounded-lg p-3 text-sm focus:border-brand-500 outline-none transition-colors" />
+                                            <DateInput name="last_refilled_date" value={maintenance.last_refilled_date} onChange={handleMaintenanceChange} />
                                         </div>
                                         <div>
                                             <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Due for Refilling</label>
-                                            <input type="date" name="next_refill_due" value={maintenance.next_refill_due} onChange={handleMaintenanceChange} className="w-full bg-slate-900 border border-gray-700 rounded-lg p-3 text-sm focus:border-brand-500 outline-none transition-colors" />
+                                            <DateInput name="next_refill_due" value={maintenance.next_refill_due} onChange={handleMaintenanceChange} />
                                         </div>
                                     </div>
                                 </>

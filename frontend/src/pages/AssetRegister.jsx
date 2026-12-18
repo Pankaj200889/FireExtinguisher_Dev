@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, Save, Printer, Trash2 } from 'lucide-react';
 import api from '../lib/api';
 import { formatDateMMDDYYYY } from '../lib/dateUtils';
+import DateInput from '../components/DateInput';
 
 const AssetRegister = () => {
     const { type, serial } = useParams();
@@ -265,7 +266,7 @@ const AssetRegister = () => {
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-400 mb-2">Installation Date</label>
-                                <input name="installation_date" value={formData.installation_date} type="date" disabled={!canEdit} onChange={handleChange} className="w-full bg-slate-900 border border-gray-700 rounded-lg p-3 text-white focus:border-brand-500 outline-none disabled:opacity-50" />
+                                <DateInput name="installation_date" value={formData.installation_date} disabled={!canEdit} onChange={handleChange} className="rounded-lg p-3 text-base" />
                             </div>
 
                             <div>

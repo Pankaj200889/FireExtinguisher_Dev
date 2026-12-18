@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, FileText, Download, Filter, Search, ChevronLeft, MapPin } from 'lucide-react';
 import api from '../lib/api';
 import { formatDateMMDDYYYY, formatDateTimeMMDDYYYY } from '../lib/dateUtils';
+import DateInput from '../components/DateInput';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -627,21 +628,19 @@ const ComplianceReports = () => {
 
                     <div>
                         <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Start Date</label>
-                        <input
-                            type="date"
+                        <DateInput
                             value={startDate}
                             onChange={(e) => setStartDate(e.target.value)}
-                            className="w-full bg-slate-900 border border-gray-700 rounded-xl px-4 py-3 font-bold text-white outline-none focus:border-brand-500 transition-all cursor-pointer"
+                            className="rounded-xl px-4 py-3 font-bold"
                         />
                     </div>
 
                     <div>
                         <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">End Date</label>
-                        <input
-                            type="date"
+                        <DateInput
                             value={endDate}
                             onChange={(e) => setEndDate(e.target.value)}
-                            className="w-full bg-slate-900 border border-gray-700 rounded-xl px-4 py-3 font-bold text-white outline-none focus:border-brand-500 transition-all cursor-pointer"
+                            className="rounded-xl px-4 py-3 font-bold"
                         />
                     </div>
 
