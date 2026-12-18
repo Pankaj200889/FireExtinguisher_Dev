@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { CheckCircle, AlertTriangle, Shield, Calendar, Clock, MapPin, Wrench, LogIn, Edit } from 'lucide-react';
 import api from '../lib/api';
+import { formatDateMMDDYYYY, formatDateTimeMMDDYYYY } from '../lib/dateUtils';
 
 const PublicAssetView = () => {
     const { serial } = useParams();
@@ -99,15 +100,7 @@ const PublicAssetView = () => {
         </div>
     );
 
-    const formatDateDDMMYYYY = (val) => {
-        if (!val || val === 'Never' || val === 'N/A') return val || 'N/A';
-        const dateObj = new Date(val);
-        if (isNaN(dateObj.getTime())) return String(val);
-        const day = String(dateObj.getDate()).padStart(2, '0');
-        const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-        const year = dateObj.getFullYear();
-        return `${day}-${month}-${year}`;
-    };
+    const formatDateDisplay = (val) => formatDateMMDDYYYY(val, 'N/A');
 
     const hasNoInspections = !asset.last_inspection_date && (!asset.Inspections || asset.Inspections.length === 0);
 
@@ -237,7 +230,7 @@ const PublicAssetView = () => {
                             <div>
                                 <p className="text-sm text-gray-500">Last Inspected</p>
                                 <p className="font-semibold text-gray-900">
-                                    {asset.last_inspection_date ? formatDateDDMMYYYY(asset.last_inspection_date) : 'Never (No prior inspection logs exist)'}
+                                    {asset.last_inspection_date ? formatDateDisplay(asset.last_inspection_date) : 'Never (No prior inspection logs exist)'}
                                 </p>
                                 {asset.Inspections && asset.Inspections[0]?.User?.name && (
                                     <p className="text-xs text-brand-600 font-medium mt-1">
@@ -251,7 +244,7 @@ const PublicAssetView = () => {
                             <div>
                                 <p className="text-sm text-gray-500">Next Inspection Due</p>
                                 <p className={`font-semibold ${isOverdue ? 'text-red-600 font-bold' : 'text-gray-900'}`}>
-                                    {asset.next_inspection_due ? formatDateDDMMYYYY(asset.next_inspection_due) : 'N/A'}
+                                    {asset.next_inspection_due ? formatDateDisplay(asset.next_inspection_due) : 'N/A'}
                                 </p>
                             </div>
                         </div>
@@ -297,7 +290,7 @@ const PublicAssetView = () => {
                             <div>
                                 <h2 className="font-bold text-lg text-gray-800">Inspection Report</h2>
                                 <p className="text-xs text-gray-500">
-                                    {new Date(lastInspection.inspection_date || lastInspection.createdAt).toLocaleString()}
+                                    {formatDateTimeMMDDYYYY(lastInspection.inspection_date || lastInspection.createdAt)}
                                 </p>
                             </div>
                             <div className="flex items-center gap-2">
@@ -332,7 +325,7 @@ const PublicAssetView = () => {
                                     <p className="text-xs text-gray-400 uppercase tracking-widest font-bold mb-3 border-b border-gray-100 pb-1">Checklist Items</p>
                                     <div className="space-y-3">
                                         {lastInspection.findings && Object.entries(lastInspection.findings).map(([key, value]) => {
-                                            if (key === 'remarks' || key === 'inspection_type') return null;
+                                            if (key === 'remarks' || key === 'inspection_type' || key === 'geo_location' || key === 'photo_metadata') return null;
                                             return (
                                                 <div key={key} className="flex justify-between items-center py-2 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors px-2 rounded-lg">
                                                     <span className="text-gray-700 font-medium capitalize">{key.replace(/_/g, ' ')}</span>
@@ -354,26 +347,66 @@ const PublicAssetView = () => {
                                     <div className="mt-4">
                                         <p className="text-xs text-gray-400 uppercase tracking-widest font-bold mb-3 border-b border-gray-100 pb-1">Evidence Photos</p>
                                         <div className="grid grid-cols-2 gap-3">
-                                            {lastInspection.evidence_photos.map((photo, i) => (
-                                                <div key={i} className="relative group">
-                                                    <img
-                                                        src={photo.startsWith('http') ? photo : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${photo}`}
-                                                        alt={`Evidence ${i + 1}`}
-                                                        className="w-full h-40 object-cover rounded-xl border border-gray-200 shadow-sm"
-                                                    />
-                                                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded-xl">
-                                                        <a
-                                                            href={photo.startsWith('http') ? photo : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${photo}`}
-                                                            target="_blank"
-                                                            rel="noreferrer"
-                                                            className="text-white text-xs font-bold bg-white/20 backdrop-blur px-3 py-1 rounded-full"
-                                                        >
-                                                            View Full
-                                                        </a>
+                                            {lastInspection.evidence_photos.map((photo, i) => {
+                                                const meta = lastInspection.findings?.photo_metadata?.[i];
+                                                return (
+                                                    <div key={i} className="space-y-1">
+                                                        <div className="relative group">
+                                                            <img
+                                                                src={photo.startsWith('http') ? photo : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${photo}`}
+                                                                alt={`Evidence ${i + 1}`}
+                                                                className="w-full h-40 object-cover rounded-xl border border-gray-200 shadow-sm"
+                                                            />
+                                                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded-xl">
+                                                                <a
+                                                                    href={photo.startsWith('http') ? photo : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${photo}`}
+                                                                    target="_blank"
+                                                                    rel="noreferrer"
+                                                                    className="text-white text-xs font-bold bg-white/20 backdrop-blur px-3 py-1 rounded-full"
+                                                                >
+                                                                    View Full
+                                                                </a>
+                                                            </div>
+                                                        </div>
+                                                        {meta?.lat && meta?.lng && (
+                                                            <a
+                                                                href={`https://maps.google.com/?q=${meta.lat},${meta.lng}`}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="flex items-center gap-1 text-[11px] text-brand-600 hover:underline font-medium"
+                                                            >
+                                                                <MapPin className="w-3 h-3 shrink-0" />
+                                                                <span>{Number(meta.lat).toFixed(5)}, {Number(meta.lng).toFixed(5)}</span>
+                                                            </a>
+                                                        )}
                                                     </div>
-                                                </div>
-                                            ))}
+                                                );
+                                            })}
                                         </div>
+                                    </div>
+                                )}
+
+                                {/* Geo-Tag Verification */}
+                                {lastInspection.findings?.geo_location?.lat && lastInspection.findings?.geo_location?.lng && (
+                                    <div className="bg-blue-50 p-3 rounded-xl border border-blue-100 flex items-center justify-between text-xs">
+                                        <div className="flex items-center gap-2 text-blue-800">
+                                            <MapPin className="w-4 h-4 text-blue-600 shrink-0" />
+                                            <div>
+                                                <p className="font-bold">Inspection GPS Location</p>
+                                                <p className="text-blue-600 font-mono">
+                                                    {Number(lastInspection.findings.geo_location.lat).toFixed(6)}, {Number(lastInspection.findings.geo_location.lng).toFixed(6)}
+                                                    {lastInspection.findings.geo_location.accuracy ? ` (±${Math.round(lastInspection.findings.geo_location.accuracy)}m)` : ''}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <a
+                                            href={`https://maps.google.com/?q=${lastInspection.findings.geo_location.lat},${lastInspection.findings.geo_location.lng}`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="px-3 py-1.5 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors"
+                                        >
+                                            View Map
+                                        </a>
                                     </div>
                                 )}
 

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Users, Building2, ShieldCheck, Search, Plus, Trash2, ShieldAlert, Pencil } from 'lucide-react';
 import api from '../lib/api';
+import { formatDateMMDDYYYY } from '../lib/dateUtils';
 
 const SuperAdminDashboard = () => {
     const navigate = useNavigate();
@@ -177,7 +178,7 @@ const SuperAdminDashboard = () => {
                             </div>
                         </div>
                         <div className="text-sm text-gray-400 mt-4 border-t border-white/5 pt-4">
-                            <p>Created: {new Date(company.createdAt).toLocaleDateString()}</p>
+                            <p>Created: {formatDateMMDDYYYY(company.createdAt)}</p>
                             <p>Contact: {company.contact_email || 'Not Provided'}</p>
                         </div>
                     </div>

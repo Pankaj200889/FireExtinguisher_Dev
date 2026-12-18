@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, Camera, CheckCircle, AlertTriangle, XCircle, Lock, Calendar, Save, Edit, AlertOctagon } from 'lucide-react';
+import { ChevronLeft, Camera, CheckCircle, AlertTriangle, XCircle, Lock, Calendar, Save, Edit, AlertOctagon, ArrowRight, ArrowLeft, MapPin } from 'lucide-react';
 import api from '../lib/api';
 import { CHECKLISTS } from '../lib/checklists';
+import { formatDateMMDDYYYY } from '../lib/dateUtils';
 import CameraCapture from '../components/CameraCapture';
 
 const InspectionForm = () => {
@@ -19,10 +20,13 @@ const InspectionForm = () => {
     const [currentUser, setCurrentUser] = useState(null);
 
     // Form State
-    const [status, setStatus] = useState('Pass');
+    const [activeStep, setActiveStep] = useState(1);
+    const [status, setStatus] = useState(editId ? 'Pass' : '');
     const [findings, setFindings] = useState({});
     const [remarks, setRemarks] = useState('');
     const [photos, setPhotos] = useState([null, null]);
+    const [photoMeta, setPhotoMeta] = useState([null, null]);
+    const [geoLocation, setGeoLocation] = useState(null);
     const [uploadingPhotos, setUploadingPhotos] = useState(false);
 
     // Camera State
@@ -82,9 +86,13 @@ const InspectionForm = () => {
                         setStatus(insp.status);
 
                         if (insp.findings) {
-                            const { remarks: rem, ...rest } = insp.findings;
+                            const { remarks: rem, geo_location, photo_metadata, ...rest } = insp.findings;
                             setRemarks(rem || '');
                             setFindings(rest);
+                            if (geo_location) setGeoLocation(geo_location);
+                            if (Array.isArray(photo_metadata)) {
+                                setPhotoMeta([photo_metadata[0] || null, photo_metadata[1] || null]);
+                            }
                         }
 
                         if (insp.evidence_photos && Array.isArray(insp.evidence_photos)) {
@@ -110,13 +118,34 @@ const InspectionForm = () => {
         init();
     }, [id, navigate, editId]);
 
-    const handlePhotoCapture = async (file) => {
+    // Acquire background GPS coordinates when opening the inspection form
+    useEffect(() => {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                setGeoLocation(prev => prev || {
+                    lat: pos.coords.latitude,
+                    lng: pos.coords.longitude,
+                    accuracy: pos.coords.accuracy,
+                    captured_at: new Date().toISOString()
+                });
+            },
+            () => {},
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+        );
+    }, []);
+
+    const handlePhotoCapture = async (file, geoPayload) => {
         if (!file || currentPhotoIndex === null) return;
 
         // Close camera immediately for better UX
         setCameraOpen(false);
         const indexToUpdate = currentPhotoIndex;
         setCurrentPhotoIndex(null);
+
+        if (geoPayload && geoPayload.lat !== null) {
+            setGeoLocation(geoPayload);
+        }
 
         // Create FormData
         const formData = new FormData();
@@ -145,12 +174,25 @@ const InspectionForm = () => {
                 next[indexToUpdate] = serverUrl;
                 return next;
             });
+            setPhotoMeta(prev => {
+                const next = [...prev];
+                next[indexToUpdate] = {
+                    url: serverUrl,
+                    ...(geoPayload || {})
+                };
+                return next;
+            });
 
         } catch (error) {
             console.error("Upload failed", error);
             alert("Failed to upload photo");
             // Revert photo on error
             setPhotos(prev => {
+                const next = [...prev];
+                next[indexToUpdate] = null;
+                return next;
+            });
+            setPhotoMeta(prev => {
                 const next = [...prev];
                 next[indexToUpdate] = null;
                 return next;
@@ -175,12 +217,19 @@ const InspectionForm = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (!isFormReadyToSubmit) return;
         setSubmitting(true);
         try {
+            const validMeta = photoMeta.filter((m, i) => photos[i] !== null && m !== null);
             const payload = {
                 asset_id: asset.id,
                 status,
-                findings: { ...findings, remarks },
+                findings: {
+                    ...findings,
+                    remarks,
+                    ...(geoLocation ? { geo_location: geoLocation } : {}),
+                    ...(validMeta.length > 0 ? { photo_metadata: validMeta } : {})
+                },
                 evidence_photos: photos.filter(p => p !== null),
                 ...maintenance // Include maintenance dates updates
             };
@@ -201,20 +250,6 @@ const InspectionForm = () => {
         }
     };
 
-    const formatDateDDMMYYYY = (val) => {
-        if (!val || val === '-') return '-';
-        if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
-            const [y, m, d] = val.split('-');
-            return `${d}-${m}-${y}`;
-        }
-        const dateObj = new Date(val);
-        if (isNaN(dateObj.getTime())) return String(val);
-        const day = String(dateObj.getDate()).padStart(2, '0');
-        const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-        const year = dateObj.getFullYear();
-        return `${day}-${month}-${year}`;
-    };
-
     const calculateNextDates = () => {
         if (!asset) return {};
         const today = new Date();
@@ -222,9 +257,9 @@ const InspectionForm = () => {
         const nextQuarter = new Date(today); nextQuarter.setMonth(today.getMonth() + 3);
         const nextYear = new Date(today); nextYear.setFullYear(today.getFullYear() + 1);
         return {
-            monthly: formatDateDDMMYYYY(nextMonth),
-            quarterly: formatDateDDMMYYYY(nextQuarter),
-            yearly: formatDateDDMMYYYY(nextYear)
+            monthly: formatDateMMDDYYYY(nextMonth),
+            quarterly: formatDateMMDDYYYY(nextQuarter),
+            yearly: formatDateMMDDYYYY(nextYear)
         };
     };
 
@@ -287,6 +322,28 @@ const InspectionForm = () => {
     const nextDates = calculateNextDates();
     const showAdminBanner = isLocked && isAdmin && !isSelfLocked;
 
+    // Checklist Completion Tracking
+    const totalChecklistSteps = currentChecklist.steps.length;
+    const completedChecklistSteps = currentChecklist.steps.filter(step => {
+        if (step.type === 'dropdown') return Boolean(findings[step.id]);
+        return findings[step.id] !== undefined;
+    }).length;
+    const isChecklistComplete = completedChecklistSteps === totalChecklistSteps && totalChecklistSteps > 0;
+    const isFormReadyToSubmit = isChecklistComplete && Boolean(status);
+
+    const goToStep = (step) => {
+        if (step === 1) {
+            setActiveStep(1);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else if (step === 2) {
+            setActiveStep(2);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else if (step === 3 && isChecklistComplete) {
+            setActiveStep(3);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    };
+
     return (
         <div className="min-h-screen bg-slate-900 text-white p-4 pb-20">
             {cameraOpen && (
@@ -294,16 +351,57 @@ const InspectionForm = () => {
                     <CameraCapture
                         onCapture={handlePhotoCapture}
                         onClose={() => setCameraOpen(false)}
+                        assetSerial={asset.serial_number}
                     />
                 </div>
             )}
 
-            <header className="flex items-center gap-4 mb-6 sticky top-0 bg-slate-900/90 backdrop-blur-md z-10 py-2">
-                <button onClick={() => navigate(-1)} className="p-2 hover:bg-white/10 rounded-full">
-                    <ChevronLeft className="w-6 h-6" />
-                </button>
-                <h1 className="text-xl font-bold">New Inspection</h1>
+            <header className="flex items-center justify-between gap-4 mb-4 sticky top-0 bg-slate-900/90 backdrop-blur-md z-10 py-2">
+                <div className="flex items-center gap-4">
+                    <button onClick={() => navigate(-1)} className="p-2 hover:bg-white/10 rounded-full">
+                        <ChevronLeft className="w-6 h-6" />
+                    </button>
+                    <h1 className="text-xl font-bold">{editId ? 'Edit Inspection' : 'New Inspection'}</h1>
+                </div>
+                {geoLocation?.lat && (
+                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-500/10 border border-green-500/30 text-green-400 text-xs font-mono">
+                        <MapPin className="w-3.5 h-3.5" />
+                        <span>GPS Locked</span>
+                    </div>
+                )}
             </header>
+
+            {/* Step Progress Indicator */}
+            <div className="max-w-2xl mx-auto mb-6">
+                <div className="grid grid-cols-3 gap-2">
+                    {[
+                        { num: 1, label: '1. Asset & Schedule', unlocked: true, done: activeStep > 1 },
+                        { num: 2, label: `2. Checklist (${completedChecklistSteps}/${totalChecklistSteps})`, unlocked: activeStep >= 2 || isChecklistComplete, done: isChecklistComplete && activeStep > 2 },
+                        { num: 3, label: '3. Findings & Submit', unlocked: isChecklistComplete, done: isFormReadyToSubmit }
+                    ].map((s) => {
+                        const isActive = activeStep === s.num;
+                        return (
+                            <button
+                                key={s.num}
+                                type="button"
+                                disabled={!s.unlocked}
+                                onClick={() => goToStep(s.num)}
+                                className={`p-2.5 rounded-xl border text-xs font-bold transition-all text-center ${
+                                    isActive
+                                        ? 'bg-brand-600/20 border-brand-500 text-white shadow-sm'
+                                        : s.done
+                                            ? 'bg-green-500/10 border-green-500/40 text-green-400 cursor-pointer'
+                                            : s.unlocked
+                                                ? 'bg-slate-800/60 border-white/10 text-gray-300 hover:border-white/30 cursor-pointer'
+                                                : 'bg-slate-900/40 border-white/5 text-gray-600 cursor-not-allowed'
+                                }`}
+                            >
+                                {s.label}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
 
             {showAdminBanner && (
                 <div className="mb-6 p-4 bg-yellow-500/10 border border-yellow-500/50 rounded-xl flex items-start gap-3">
@@ -318,6 +416,10 @@ const InspectionForm = () => {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-6 max-w-2xl mx-auto">
+
+                {/* STEP 1: Asset Verification, Maintenance Data & Schedule */}
+                {activeStep === 1 && (
+                    <>
 
                 {/* Section 1: Asset Verification (Read Only) */}
                 <div className="bg-slate-800/50 p-6 rounded-xl border border-white/5 shadow-sm">
@@ -480,7 +582,7 @@ const InspectionForm = () => {
                 <div className="bg-slate-800/50 p-6 rounded-xl border border-white/5 shadow-sm">
                     <div className="flex items-center gap-2 mb-4">
                         <div className="w-1 h-4 bg-purple-500 rounded-full"></div>
-                        <h3 className="text-sm font-bold text-gray-200 uppercase tracking-wider">3. Inspection Schedule</h3>
+                        <h3 className="text-sm font-bold text-gray-200 uppercase tracking-wider">3. Inspection Schedule (MM-DD-YYYY)</h3>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4 text-sm">
@@ -488,12 +590,12 @@ const InspectionForm = () => {
                             {asset.type === 'Fire Sand Bucket' ? (
                                 <>
                                     <span className="block text-gray-500 text-xs mb-1">Inspected On</span>
-                                    <span className="font-semibold text-white">{formatDateDDMMYYYY(new Date())}</span>
+                                    <span className="font-semibold text-white">{formatDateMMDDYYYY(new Date())}</span>
                                 </>
                             ) : (
                                 <>
                                     <span className="block text-gray-500 text-xs mb-1">Pressure Tested On</span>
-                                    <span className="font-semibold text-white">{formatDateDDMMYYYY(maintenance.last_hydro_test_date)}</span>
+                                    <span className="font-semibold text-white">{formatDateMMDDYYYY(maintenance.last_hydro_test_date)}</span>
                                 </>
                             )}
                         </div>
@@ -512,23 +614,53 @@ const InspectionForm = () => {
                     </div>
                 </div>
 
-                {/* Section 4: Findings (Checklist) */}
+                <div className="pt-2">
+                    <button
+                        type="button"
+                        onClick={() => goToStep(2)}
+                        className="w-full py-4 bg-brand-600 hover:bg-brand-500 text-white rounded-xl font-bold text-base shadow-lg shadow-brand-500/20 transition-all flex items-center justify-center gap-2"
+                    >
+                        <span>Confirm & Proceed to Checklist</span>
+                        <ArrowRight className="w-5 h-5" />
+                    </button>
+                </div>
+                    </>
+                )}
+
+                {/* STEP 2: Findings (Checklist) */}
+                {activeStep === 2 && (
                 <div className="bg-slate-800/50 p-6 rounded-xl border border-white/5 shadow-sm">
-                    <div className="flex items-center gap-2 mb-6">
-                        <div className="w-1 h-4 bg-orange-500 rounded-full"></div>
-                        <h3 className="text-sm font-bold text-gray-200 uppercase tracking-wider">4. {currentChecklist.title}</h3>
+                    <div className="flex items-center justify-between gap-2 mb-4">
+                        <div className="flex items-center gap-2">
+                            <div className="w-1 h-4 bg-orange-500 rounded-full"></div>
+                            <h3 className="text-sm font-bold text-gray-200 uppercase tracking-wider">4. {currentChecklist.title}</h3>
+                        </div>
+                        <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${isChecklistComplete ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}`}>
+                            {completedChecklistSteps} / {totalChecklistSteps} Filled
+                        </span>
+                    </div>
+
+                    {/* Checklist Completion Bar */}
+                    <div className="w-full bg-slate-900 rounded-full h-1.5 mb-6 overflow-hidden">
+                        <div
+                            className={`h-1.5 rounded-full transition-all duration-300 ${isChecklistComplete ? 'bg-green-500' : 'bg-amber-500'}`}
+                            style={{ width: `${totalChecklistSteps > 0 ? Math.round((completedChecklistSteps / totalChecklistSteps) * 100) : 0}%` }}
+                        ></div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {currentChecklist.steps.map((step) => (
+                        {currentChecklist.steps.map((step) => {
+                            const isFilled = step.type === 'dropdown' ? Boolean(findings[step.id]) : findings[step.id] !== undefined;
+                            return (
                             <div key={step.id} className="group">
-                                <label className="block text-sm font-medium text-gray-300 mb-2 group-hover:text-white transition-colors">
-                                    {step.label}
+                                <label className="flex items-center justify-between text-sm font-medium text-gray-300 mb-2 group-hover:text-white transition-colors">
+                                    <span>{step.label} <span className="text-red-400">*</span></span>
+                                    {isFilled && <CheckCircle className="w-4 h-4 text-green-400" />}
                                 </label>
                                 {step.type === 'dropdown' ? (
                                     <div className="relative">
                                         <select
-                                            className="w-full bg-slate-900 border border-gray-700 rounded-xl p-3.5 text-base text-white focus:border-brand-500 outline-none appearance-none transition-colors cursor-pointer hover:border-gray-500"
+                                            className={`w-full bg-slate-900 border rounded-xl p-3.5 text-base text-white focus:border-brand-500 outline-none appearance-none transition-colors cursor-pointer hover:border-gray-500 ${isFilled ? 'border-green-500/50' : 'border-amber-500/40'}`}
                                             value={findings[step.id] || ''}
                                             onChange={(e) => setFindings(prev => ({ ...prev, [step.id]: e.target.value }))}
                                         >
@@ -553,15 +685,52 @@ const InspectionForm = () => {
                                     </label>
                                 )}
                             </div>
-                        ))}
+                            );
+                        })}
+                    </div>
+
+                    <div className="flex gap-3 pt-6 mt-6 border-t border-white/10">
+                        <button
+                            type="button"
+                            onClick={() => goToStep(1)}
+                            className="px-5 py-3.5 bg-slate-700/60 hover:bg-slate-700 text-gray-200 rounded-xl font-semibold text-sm flex items-center gap-2 transition-colors"
+                        >
+                            <ArrowLeft className="w-4 h-4" />
+                            <span>Back</span>
+                        </button>
+                        <button
+                            type="button"
+                            disabled={!isChecklistComplete}
+                            onClick={() => goToStep(3)}
+                            className={`flex-1 py-3.5 rounded-xl font-bold text-base transition-all flex items-center justify-center gap-2 ${
+                                isChecklistComplete
+                                    ? 'bg-brand-600 hover:bg-brand-500 text-white shadow-lg shadow-brand-500/20'
+                                    : 'bg-slate-700/60 text-gray-400 cursor-not-allowed border border-white/5'
+                            }`}
+                        >
+                            <span>{isChecklistComplete ? 'Next: Inspection Findings' : `Complete ${totalChecklistSteps - completedChecklistSteps} Remaining Item(s)`}</span>
+                            <ArrowRight className="w-5 h-5" />
+                        </button>
                     </div>
                 </div>
+                )}
 
-                {/* Section 5: Inspection Findings & Status */}
+                {/* STEP 3: Inspection Findings, Evidence Photos & Submit */}
+                {activeStep === 3 && (
+                    <>
                 <div className="bg-slate-800/50 p-6 rounded-xl border border-white/5 shadow-sm">
-                    <div className="flex items-center gap-2 mb-4">
-                        <div className="w-1 h-4 bg-green-500 rounded-full"></div>
-                        <h3 className="text-sm font-bold text-gray-200 uppercase tracking-wider">5. Inspection Findings</h3>
+                    <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-2">
+                            <div className="w-1 h-4 bg-green-500 rounded-full"></div>
+                            <h3 className="text-sm font-bold text-gray-200 uppercase tracking-wider">5. Inspection Findings</h3>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => goToStep(2)}
+                            className="text-xs text-brand-400 hover:underline flex items-center gap-1"
+                        >
+                            <ArrowLeft className="w-3.5 h-3.5" /> Edit Checklist
+                        </button>
                     </div>
 
                     <div className="space-y-6 mb-4">
@@ -586,7 +755,9 @@ const InspectionForm = () => {
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Observation Status</label>
+                            <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">
+                                Observation Status <span className="text-red-400">*</span>
+                            </label>
                             <div className="grid grid-cols-3 gap-3">
                                 <button type="button" onClick={() => setStatus('Pass')} className={`p-4 rounded-xl border-2 flex flex-col items-center gap-2 transition-all ${status === 'Pass' ? 'bg-green-500/20 border-green-500 text-green-400 shadow-lg shadow-green-900/20' : 'border-slate-700 bg-slate-900/50 text-gray-500 hover:border-gray-500'}`}>
                                     <CheckCircle className="w-8 h-8" /> <span className="text-xs font-bold">PASS</span>
@@ -606,7 +777,15 @@ const InspectionForm = () => {
                         </div>
                     </div>
 
-                    <h4 className="text-xs font-bold text-gray-500 uppercase mb-3">Evidence Photos (Max 2)</h4>
+                    <div className="flex items-center justify-between mb-3">
+                        <h4 className="text-xs font-bold text-gray-500 uppercase">Evidence Photos (Max 2, Auto Geo-Tagged)</h4>
+                        {geoLocation?.lat && (
+                            <span className="text-[11px] font-mono text-blue-400 flex items-center gap-1">
+                                <MapPin className="w-3 h-3" />
+                                {Number(geoLocation.lat).toFixed(4)}, {Number(geoLocation.lng).toFixed(4)}
+                            </span>
+                        )}
+                    </div>
                     <div className="grid grid-cols-2 gap-4">
                         {[0, 1].map((idx) => (
                             <div key={idx} className={`relative aspect-square rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-3 transition-colors overflow-hidden ${photos[idx] ? 'border-green-500 bg-green-500/10' : 'border-gray-600 hover:border-gray-400 hover:bg-slate-800'}`}>
@@ -616,12 +795,21 @@ const InspectionForm = () => {
                                         <div className="absolute inset-0 flex items-center justify-center bg-black/40 z-10">
                                             <CheckCircle className="w-10 h-10 text-green-500 shadow-xl" />
                                         </div>
+                                        {photoMeta[idx]?.lat && (
+                                            <div className="absolute bottom-2 left-2 right-2 bg-black/70 text-[10px] font-mono text-green-300 px-2 py-1 rounded z-20 truncate flex items-center gap-1">
+                                                <MapPin className="w-3 h-3 shrink-0" />
+                                                <span>{Number(photoMeta[idx].lat).toFixed(5)}, {Number(photoMeta[idx].lng).toFixed(5)}</span>
+                                            </div>
+                                        )}
                                         <button
                                             type="button"
                                             onClick={() => {
                                                 const newPhotos = [...photos];
                                                 newPhotos[idx] = null;
                                                 setPhotos(newPhotos);
+                                                const newMeta = [...photoMeta];
+                                                newMeta[idx] = null;
+                                                setPhotoMeta(newMeta);
                                             }}
                                             className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full z-20 hover:bg-red-600"
                                         >
@@ -643,15 +831,27 @@ const InspectionForm = () => {
                     </div>
                 </div>
 
-                <div className="pt-6">
-                    <button type="submit" disabled={submitting || uploadingPhotos} className="w-full py-4 bg-brand-600 hover:bg-brand-500 rounded-xl font-bold text-lg shadow-xl shadow-brand-500/20 transition-all flex items-center justify-center gap-2">
+                <div className="pt-4">
+                    <button
+                        type="submit"
+                        disabled={!isFormReadyToSubmit || submitting || uploadingPhotos}
+                        className={`w-full py-4 rounded-xl font-bold text-lg transition-all flex items-center justify-center gap-2 ${
+                            isFormReadyToSubmit && !submitting && !uploadingPhotos
+                                ? 'bg-brand-600 hover:bg-brand-500 text-white shadow-xl shadow-brand-500/30 ring-2 ring-brand-400/50 cursor-pointer'
+                                : 'bg-slate-700/70 text-gray-400 border border-white/10 cursor-not-allowed'
+                        }`}
+                    >
                         <Save className="w-5 h-5" />
                         {submitting ? 'Submitting...' : uploadingPhotos ? 'Uploading Photos...' : 'Submit Inspection'}
                     </button>
                     <p className="text-center text-xs text-gray-500 mt-4">
-                        By submitting, you confirm the accuracy of this inspection.
+                        {isFormReadyToSubmit
+                            ? 'All checklist items & observation status completed. Ready to submit.'
+                            : 'Select an Observation Status (PASS / FAIL / MAINT) to highlight & enable Submit.'}
                     </p>
                 </div>
+                    </>
+                )}
             </form>
         </div>
     );

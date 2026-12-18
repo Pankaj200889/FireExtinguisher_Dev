@@ -62,7 +62,11 @@ exports.generateComplianceReport = async (req, res) => {
         doc.fontSize(16).text('Compliance Report', 50, yPos, { align: 'center', width: 500 });
         yPos += 25;
 
-        doc.fontSize(12).text(`Generated on: ${new Date().toLocaleString()}`, 50, yPos, { align: 'center', width: 500 });
+        const now = new Date();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const yyyy = now.getFullYear();
+        doc.fontSize(12).text(`Generated on: ${mm}-${dd}-${yyyy}`, 50, yPos, { align: 'center', width: 500 });
         doc.moveDown();
 
 

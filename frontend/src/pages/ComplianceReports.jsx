@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, FileText, Download, Filter, Search, ChevronLeft } from 'lucide-react';
+import { ArrowLeft, FileText, Download, Filter, Search, ChevronLeft, MapPin } from 'lucide-react';
 import api from '../lib/api';
+import { formatDateMMDDYYYY, formatDateTimeMMDDYYYY } from '../lib/dateUtils';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -16,15 +17,7 @@ const ComplianceReports = () => {
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
 
-    const formatDate = (d) => {
-        if (!d) return '-';
-        const dateObj = new Date(d);
-        if (isNaN(dateObj.getTime())) return '-';
-        const day = String(dateObj.getDate()).padStart(2, '0');
-        const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-        const year = dateObj.getFullYear();
-        return `${day}-${month}-${year}`;
-    };
+    const formatDate = (d) => formatDateMMDDYYYY(d, '-');
 
     const getFirstInspectionDate = (inspections) => {
         if (!inspections || inspections.length === 0) return null;
@@ -58,7 +51,9 @@ const ComplianceReports = () => {
                     status: ins.status,
                     remarks: ins.findings?.remarks || '-',
                     inspection_type: ins.findings?.inspection_type || 'Routine',
-                    photos: ins.evidence_photos || []
+                    photos: ins.evidence_photos || [],
+                    geo_location: ins.findings?.geo_location || null,
+                    photo_metadata: ins.findings?.photo_metadata || []
                 });
             });
         });
@@ -86,19 +81,25 @@ const ComplianceReports = () => {
     const generateAuditTrailCSV = () => {
         const headers = [
             "Date & Time", "Asset Number", "Type", "Location", 
-            "Event/Interval", "Inspector", "Status", "Remarks"
+            "Event/Interval", "Inspector", "Status", "Remarks", "GPS Coordinates"
         ];
         
-        const rows = filteredAuditLogs.map(log => [
-            formatDate(log.date),
-            log.serial_number,
-            log.type,
-            log.location,
-            log.inspection_type,
-            log.inspector,
-            log.status,
-            log.remarks
-        ].map(f => `"${String(f || '').replace(/"/g, '""')}"`).join(','));
+        const rows = filteredAuditLogs.map(log => {
+            const geo = log.geo_location?.lat && log.geo_location?.lng
+                ? `${Number(log.geo_location.lat).toFixed(6)}, ${Number(log.geo_location.lng).toFixed(6)}`
+                : '-';
+            return [
+                formatDateTimeMMDDYYYY(log.date),
+                log.serial_number,
+                log.type,
+                log.location,
+                log.inspection_type,
+                log.inspector,
+                log.status,
+                log.remarks,
+                geo
+            ].map(f => `"${String(f || '').replace(/"/g, '""')}"`).join(',');
+        });
 
         const csvContent = [headers.join(','), ...rows].join('\n');
         const blob = new Blob([csvContent], { type: 'text/csv' });
@@ -371,7 +372,7 @@ const ComplianceReports = () => {
                 const photoBase64 = photoUrl ? await getBase64(photoUrl) : null;
                 if (photoBase64) imageMap[i] = photoBase64;
 
-                const formatDate = (d) => d ? new Date(d).toLocaleDateString('en-GB') : '-';
+                const formatDate = (d) => formatDateMMDDYYYY(d, '-');
                 const specs = ext.specifications || {};
 
                 const row = {
@@ -463,7 +464,7 @@ const ComplianceReports = () => {
             const latest = inspections.length > 0 ? inspections[0] : null;
             const specs = ext.specifications || {};
 
-            const formatDate = (d) => d ? new Date(d).toLocaleDateString('en-GB') : '-';
+            const formatDate = (d) => formatDateMMDDYYYY(d, '-');
 
             const getNextDue = (type, months) => {
                 const match = inspections.find(ins => ins.findings?.inspection_type === type);
@@ -521,7 +522,7 @@ const ComplianceReports = () => {
                 ext.status,
                 latest?.findings?.remarks || '-',
                 inspectorName,
-                latest?.inspection_date ? new Date(latest.inspection_date).toLocaleString() : '-',
+                latest?.inspection_date ? formatDateTimeMMDDYYYY(latest.inspection_date) : '-',
                 latest?.device_id || ext.device_id || '-'
             ].map(f => `"${String(f || '').replace(/"/g, '""')}"`).join(',');
         });
@@ -542,7 +543,7 @@ const ComplianceReports = () => {
             ext.type,
             ext.status,
             ext.location,
-            ext.last_inspection_date ? new Date(ext.last_inspection_date).toLocaleDateString() : '-'
+            ext.last_inspection_date ? formatDateMMDDYYYY(ext.last_inspection_date) : '-'
         ].map(f => `"${String(f || '').replace(/"/g, '""')}"`).join(','));
 
         const csvContent = [headers.join(','), ...rows].join('\n');
@@ -711,7 +712,7 @@ const ComplianceReports = () => {
                             <table className="w-full text-left">
                                 <thead>
                                     <tr className="border-b border-gray-700">
-                                        <th className="py-4 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Photo</th>
+                                        <th className="py-4 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Photo & GPS</th>
                                         <th className="py-4 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Asset No</th>
                                         <th className="py-4 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Type</th>
                                         <th className="py-4 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Location</th>
@@ -791,7 +792,7 @@ const ComplianceReports = () => {
                                         <th className="py-4 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Event</th>
                                         <th className="py-4 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Inspector</th>
                                         <th className="py-4 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Remarks</th>
-                                        <th className="py-4 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Photo</th>
+                                        <th className="py-4 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Photo & GPS</th>
                                         <th className="py-4 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-right">Status</th>
                                     </tr>
                                 </thead>
@@ -799,7 +800,7 @@ const ComplianceReports = () => {
                                     {filteredAuditLogs.map(log => (
                                         <tr key={log.id} className="hover:bg-white/5 transition-colors">
                                             <td className="py-4 px-4 text-xs font-medium text-gray-300">
-                                                {new Date(log.date).toLocaleString('en-GB')}
+                                                {formatDateTimeMMDDYYYY(log.date)}
                                             </td>
                                             <td className="py-4 px-4 text-xs font-bold text-white">
                                                 {log.serial_number}
@@ -819,21 +820,35 @@ const ComplianceReports = () => {
                                                 "{log.remarks}"
                                             </td>
                                             <td className="py-4 px-4 text-xs">
-                                                {log.photos?.[0] ? (
-                                                    <a 
-                                                        href={getImgSrc(log.photos[0])}
-                                                        target="_blank" 
-                                                        rel="noreferrer"
-                                                    >
-                                                        <img 
-                                                            src={getImgSrc(log.photos[0])}
-                                                            alt="Evidence" 
-                                                            className="w-10 h-10 rounded object-cover border border-white/10 hover:border-brand-500 transition-all"
-                                                        />
-                                                    </a>
-                                                ) : (
-                                                    <span className="text-gray-600 text-[10px]">No Photo</span>
-                                                )}
+                                                <div className="flex flex-col gap-1">
+                                                    {log.photos?.[0] ? (
+                                                        <a 
+                                                            href={getImgSrc(log.photos[0])}
+                                                            target="_blank" 
+                                                            rel="noreferrer"
+                                                        >
+                                                            <img 
+                                                                src={getImgSrc(log.photos[0])}
+                                                                alt="Evidence" 
+                                                                className="w-10 h-10 rounded object-cover border border-white/10 hover:border-brand-500 transition-all"
+                                                            />
+                                                        </a>
+                                                    ) : (
+                                                        <span className="text-gray-600 text-[10px]">No Photo</span>
+                                                    )}
+                                                    {log.geo_location?.lat && log.geo_location?.lng && (
+                                                        <a
+                                                            href={`https://maps.google.com/?q=${log.geo_location.lat},${log.geo_location.lng}`}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="inline-flex items-center gap-1 text-[10px] text-blue-400 hover:text-blue-300 hover:underline font-mono"
+                                                            title="View Inspection GPS Location on Google Maps"
+                                                        >
+                                                            <MapPin className="w-3 h-3 shrink-0" />
+                                                            <span>{Number(log.geo_location.lat).toFixed(4)}, {Number(log.geo_location.lng).toFixed(4)}</span>
+                                                        </a>
+                                                    )}
+                                                </div>
                                             </td>
                                             <td className="py-4 px-4 text-right">
                                                 <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${log.status === 'Pass' || log.status === 'Operational' ? 'bg-green-500/10 text-green-400' :
