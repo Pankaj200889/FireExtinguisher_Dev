@@ -3,7 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Camera, CheckCircle, AlertTriangle, XCircle, Lock, Calendar, Save, Edit, AlertOctagon, ArrowRight, ArrowLeft, MapPin } from 'lucide-react';
 import api from '../lib/api';
 import { CHECKLISTS } from '../lib/checklists';
-import { formatDateMMDDYYYY } from '../lib/dateUtils';
+import { formatDateDDMMYYYY } from '../lib/dateUtils';
 import CameraCapture from '../components/CameraCapture';
 import DateInput from '../components/DateInput';
 
@@ -258,9 +258,9 @@ const InspectionForm = () => {
         const nextQuarter = new Date(today); nextQuarter.setMonth(today.getMonth() + 3);
         const nextYear = new Date(today); nextYear.setFullYear(today.getFullYear() + 1);
         return {
-            monthly: formatDateMMDDYYYY(nextMonth),
-            quarterly: formatDateMMDDYYYY(nextQuarter),
-            yearly: formatDateMMDDYYYY(nextYear)
+            monthly: formatDateDDMMYYYY(nextMonth),
+            quarterly: formatDateDDMMYYYY(nextQuarter),
+            yearly: formatDateDDMMYYYY(nextYear)
         };
     };
 
@@ -330,7 +330,15 @@ const InspectionForm = () => {
         return findings[step.id] !== undefined;
     }).length;
     const isChecklistComplete = completedChecklistSteps === totalChecklistSteps && totalChecklistSteps > 0;
-    const isFormReadyToSubmit = isChecklistComplete && Boolean(status);
+    const hasRemarks = remarks.trim().length > 0;
+    const uploadedPhotosCount = photos.filter(p => typeof p === 'string' && p.length > 0 && !p.startsWith('blob:')).length;
+    const hasAllPhotos = uploadedPhotosCount === 2;
+    const isFormReadyToSubmit = isChecklistComplete && Boolean(status) && hasRemarks && hasAllPhotos && !uploadingPhotos;
+
+    const missingStep3Fields = [];
+    if (!status) missingStep3Fields.push('Observation Status');
+    if (!hasRemarks) missingStep3Fields.push('Additional Remarks');
+    if (!hasAllPhotos) missingStep3Fields.push(`${2 - uploadedPhotosCount} Evidence Photo(s)`);
 
     const goToStep = (step) => {
         if (step === 1) {
@@ -583,7 +591,7 @@ const InspectionForm = () => {
                 <div className="bg-slate-800/50 p-6 rounded-xl border border-white/5 shadow-sm">
                     <div className="flex items-center gap-2 mb-4">
                         <div className="w-1 h-4 bg-purple-500 rounded-full"></div>
-                        <h3 className="text-sm font-bold text-gray-200 uppercase tracking-wider">3. Inspection Schedule (MM-DD-YYYY)</h3>
+                        <h3 className="text-sm font-bold text-gray-200 uppercase tracking-wider">3. Inspection Schedule (DD-MM-YYYY)</h3>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4 text-sm">
@@ -591,12 +599,12 @@ const InspectionForm = () => {
                             {asset.type === 'Fire Sand Bucket' ? (
                                 <>
                                     <span className="block text-gray-500 text-xs mb-1">Inspected On</span>
-                                    <span className="font-semibold text-white">{formatDateMMDDYYYY(new Date())}</span>
+                                    <span className="font-semibold text-white">{formatDateDDMMYYYY(new Date())}</span>
                                 </>
                             ) : (
                                 <>
                                     <span className="block text-gray-500 text-xs mb-1">Pressure Tested On</span>
-                                    <span className="font-semibold text-white">{formatDateMMDDYYYY(maintenance.last_hydro_test_date)}</span>
+                                    <span className="font-semibold text-white">{formatDateDDMMYYYY(maintenance.last_hydro_test_date)}</span>
                                 </>
                             )}
                         </div>
@@ -773,13 +781,17 @@ const InspectionForm = () => {
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Additional Remarks</label>
-                            <textarea placeholder="Enter any additional observations here..." className="w-full bg-slate-900 border border-gray-700 rounded-xl p-4 text-white text-base focus:border-brand-500 outline-none h-32 resize-none" value={remarks} onChange={(e) => setRemarks(e.target.value)}></textarea>
+                            <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">
+                                Additional Remarks <span className="text-red-400">*</span>
+                            </label>
+                            <textarea placeholder="Enter any observations here (required)..." className={`w-full bg-slate-900 border rounded-xl p-4 text-white text-base focus:border-brand-500 outline-none h-32 resize-none ${hasRemarks ? 'border-green-500/50' : 'border-amber-500/40'}`} value={remarks} onChange={(e) => setRemarks(e.target.value)}></textarea>
                         </div>
                     </div>
 
                     <div className="flex items-center justify-between mb-3">
-                        <h4 className="text-xs font-bold text-gray-500 uppercase">Evidence Photos (Max 2, Auto Geo-Tagged)</h4>
+                        <h4 className="text-xs font-bold text-gray-400 uppercase">
+                            Evidence Photos (2 Required, Auto Geo-Tagged) <span className="text-red-400">*</span>
+                        </h4>
                         {geoLocation?.lat && (
                             <span className="text-[11px] font-mono text-blue-400 flex items-center gap-1">
                                 <MapPin className="w-3 h-3" />
@@ -847,8 +859,8 @@ const InspectionForm = () => {
                     </button>
                     <p className="text-center text-xs text-gray-500 mt-4">
                         {isFormReadyToSubmit
-                            ? 'All checklist items & observation status completed. Ready to submit.'
-                            : 'Select an Observation Status (PASS / FAIL / MAINT) to highlight & enable Submit.'}
+                            ? 'All checklist items, remarks, and evidence photos completed. Ready to submit.'
+                            : `Required before Submit: ${missingStep3Fields.join(', ')}.`}
                     </p>
                 </div>
                     </>

@@ -1,9 +1,9 @@
 import React from 'react';
 import { Calendar } from 'lucide-react';
-import { formatDateMMDDYYYY } from '../lib/dateUtils';
+import { formatDateDDMMYYYY } from '../lib/dateUtils';
 
 /**
- * DateInput renders a consistent MM-DD-YYYY visual display across all browsers/OS locales
+ * DateInput renders a consistent DD-MM-YYYY visual display across all browsers/OS locales
  * while keeping the native <input type="date"> picker interaction and YYYY-MM-DD value.
  */
 const DateInput = ({
@@ -12,9 +12,9 @@ const DateInput = ({
     onChange,
     disabled = false,
     className = '',
-    placeholder = 'MM-DD-YYYY'
+    placeholder = 'DD-MM-YYYY'
 }) => {
-    const displayValue = value ? formatDateMMDDYYYY(value) : '';
+    const displayValue = value ? formatDateDDMMYYYY(value) : '';
 
     return (
         <div

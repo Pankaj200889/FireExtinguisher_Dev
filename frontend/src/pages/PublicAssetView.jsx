@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { CheckCircle, AlertTriangle, Shield, Calendar, Clock, MapPin, Wrench, LogIn, Edit } from 'lucide-react';
 import api from '../lib/api';
-import { formatDateMMDDYYYY, formatDateTimeMMDDYYYY } from '../lib/dateUtils';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../lib/dateUtils';
 
 const PublicAssetView = () => {
     const { serial } = useParams();
@@ -100,7 +100,7 @@ const PublicAssetView = () => {
         </div>
     );
 
-    const formatDateDisplay = (val) => formatDateMMDDYYYY(val, 'N/A');
+    const formatDateDisplay = (val) => formatDateDDMMYYYY(val, 'N/A');
 
     const hasNoInspections = !asset.last_inspection_date && (!asset.Inspections || asset.Inspections.length === 0);
 
@@ -292,7 +292,7 @@ const PublicAssetView = () => {
                             <div>
                                 <h2 className="font-bold text-lg text-gray-800">Inspection Report</h2>
                                 <p className="text-xs text-gray-500">
-                                    {formatDateTimeMMDDYYYY(lastInspection.inspection_date || lastInspection.createdAt)}
+                                    {formatDateTimeDDMMYYYY(lastInspection.inspection_date || lastInspection.createdAt)}
                                 </p>
                             </div>
                             <div className="flex items-center gap-2">

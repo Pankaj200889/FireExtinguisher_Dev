@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, Save, Printer, Trash2 } from 'lucide-react';
 import api from '../lib/api';
-import { formatDateMMDDYYYY } from '../lib/dateUtils';
+import { formatDateDDMMYYYY } from '../lib/dateUtils';
 import DateInput from '../components/DateInput';
 
 const AssetRegister = () => {
@@ -484,7 +484,7 @@ const AssetRegister = () => {
                                 <tbody className="divide-y divide-white/5">
                                     {inspections.map((insp) => (
                                         <tr key={insp.id} className="hover:bg-white/5">
-                                            <td className="px-4 py-3">{formatDateMMDDYYYY(insp.createdAt)}</td>
+                                            <td className="px-4 py-3">{formatDateDDMMYYYY(insp.createdAt)}</td>
                                             <td className="px-4 py-3">
                                                 <span className={`px-2 py-1 rounded-full text-xs font-medium ${insp.status === 'Operational' ? 'bg-green-500/20 text-green-500' : 'bg-red-500/20 text-red-500'}`}>
                                                     {insp.status}

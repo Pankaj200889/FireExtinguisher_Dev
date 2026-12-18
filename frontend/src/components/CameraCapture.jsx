@@ -1,6 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { X, RefreshCw, MapPin } from 'lucide-react';
-import { formatDateTimeMMDDYYYY } from '../lib/dateUtils';
+import { formatDateTimeDDMMYYYY } from '../lib/dateUtils';
 
 const CameraCapture = ({ onCapture, onClose, assetSerial }) => {
     const videoRef = useRef(null);
@@ -91,7 +91,7 @@ const CameraCapture = ({ onCapture, onClose, assetSerial }) => {
 
         // Burn anti-tamper Geo & Timestamp watermark onto photo
         const capturedAt = new Date().toISOString();
-        const timestampLabel = formatDateTimeMMDDYYYY(capturedAt);
+        const timestampLabel = formatDateTimeDDMMYYYY(capturedAt);
         const gpsLabel = geo.status === 'ready' && geo.lat !== null
             ? `GPS: ${geo.lat.toFixed(6)}, ${geo.lng.toFixed(6)} (±${Math.round(geo.accuracy || 0)}m)`
             : 'GPS: Unavailable / Permission Denied';

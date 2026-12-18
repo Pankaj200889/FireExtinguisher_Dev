@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Plus, Printer, Search, ChevronLeft, Filter, Edit, Trash2 } from 'lucide-react';
 import api from '../lib/api';
-import { formatDateMMDDYYYY } from '../lib/dateUtils';
+import { formatDateDDMMYYYY } from '../lib/dateUtils';
 
 const AssetManagement = () => {
     const { type } = useParams();
@@ -249,7 +249,7 @@ const AssetManagement = () => {
                             <div className="space-y-2 text-sm text-gray-400">
                                 <div className="flex justify-between">
                                     <span>Last Inspection:</span>
-                                    <span className="text-white">{asset.last_inspection_date ? formatDateMMDDYYYY(asset.last_inspection_date) : 'N/A'}</span>
+                                    <span className="text-white">{asset.last_inspection_date ? formatDateDDMMYYYY(asset.last_inspection_date) : 'N/A'}</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span>{getAssetTypeInfo(asset).label}:</span>

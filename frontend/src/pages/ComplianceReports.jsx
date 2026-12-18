@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, FileText, Download, Filter, Search, ChevronLeft, MapPin } from 'lucide-react';
 import api from '../lib/api';
-import { formatDateMMDDYYYY, formatDateTimeMMDDYYYY } from '../lib/dateUtils';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../lib/dateUtils';
 import DateInput from '../components/DateInput';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -18,7 +18,7 @@ const ComplianceReports = () => {
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
 
-    const formatDate = (d) => formatDateMMDDYYYY(d, '-');
+    const formatDate = (d) => formatDateDDMMYYYY(d, '-');
 
     const getFirstInspectionDate = (inspections) => {
         if (!inspections || inspections.length === 0) return null;
@@ -90,7 +90,7 @@ const ComplianceReports = () => {
                 ? `${Number(log.geo_location.lat).toFixed(6)}, ${Number(log.geo_location.lng).toFixed(6)}`
                 : '-';
             return [
-                formatDateTimeMMDDYYYY(log.date),
+                formatDateTimeDDMMYYYY(log.date),
                 log.serial_number,
                 log.type,
                 log.location,
@@ -373,7 +373,7 @@ const ComplianceReports = () => {
                 const photoBase64 = photoUrl ? await getBase64(photoUrl) : null;
                 if (photoBase64) imageMap[i] = photoBase64;
 
-                const formatDate = (d) => formatDateMMDDYYYY(d, '-');
+                const formatDate = (d) => formatDateDDMMYYYY(d, '-');
                 const specs = ext.specifications || {};
 
                 const row = {
@@ -465,7 +465,7 @@ const ComplianceReports = () => {
             const latest = inspections.length > 0 ? inspections[0] : null;
             const specs = ext.specifications || {};
 
-            const formatDate = (d) => formatDateMMDDYYYY(d, '-');
+            const formatDate = (d) => formatDateDDMMYYYY(d, '-');
 
             const getNextDue = (type, months) => {
                 const match = inspections.find(ins => ins.findings?.inspection_type === type);
@@ -523,7 +523,7 @@ const ComplianceReports = () => {
                 ext.status,
                 latest?.findings?.remarks || '-',
                 inspectorName,
-                latest?.inspection_date ? formatDateTimeMMDDYYYY(latest.inspection_date) : '-',
+                latest?.inspection_date ? formatDateTimeDDMMYYYY(latest.inspection_date) : '-',
                 latest?.device_id || ext.device_id || '-'
             ].map(f => `"${String(f || '').replace(/"/g, '""')}"`).join(',');
         });
@@ -544,7 +544,7 @@ const ComplianceReports = () => {
             ext.type,
             ext.status,
             ext.location,
-            ext.last_inspection_date ? formatDateMMDDYYYY(ext.last_inspection_date) : '-'
+            ext.last_inspection_date ? formatDateDDMMYYYY(ext.last_inspection_date) : '-'
         ].map(f => `"${String(f || '').replace(/"/g, '""')}"`).join(','));
 
         const csvContent = [headers.join(','), ...rows].join('\n');
@@ -799,7 +799,7 @@ const ComplianceReports = () => {
                                     {filteredAuditLogs.map(log => (
                                         <tr key={log.id} className="hover:bg-white/5 transition-colors">
                                             <td className="py-4 px-4 text-xs font-medium text-gray-300">
-                                                {formatDateTimeMMDDYYYY(log.date)}
+                                                {formatDateTimeDDMMYYYY(log.date)}
                                             </td>
                                             <td className="py-4 px-4 text-xs font-bold text-white">
                                                 {log.serial_number}
