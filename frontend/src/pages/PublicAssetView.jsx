@@ -21,9 +21,9 @@ const PublicAssetView = () => {
         setIsLoggedIn(!!token);
         setCurrentUser(JSON.parse(localStorage.getItem('user') || '{}'));
 
-        // Check for view=checklist param
+        // Check for view=checklist param (authorized logged-in users only)
         const params = new URLSearchParams(window.location.search);
-        if (params.get('view') === 'checklist') {
+        if (token && params.get('view') === 'checklist') {
             setShowChecklist(true);
         }
 
@@ -172,11 +172,13 @@ const PublicAssetView = () => {
         return asset.type;
     };
 
+    const isAuthorizedOfficer = isLoggedIn && (currentUser?.role === 'superadmin' || currentUser?.company_id === asset?.company_id);
+
     const StatusIcon = statusConfig.IconComponent;
 
     return (
         <div className="min-h-screen bg-gray-50 flex flex-col items-center p-4 md:p-8 font-sans">
-            <div className={`w-full max-w-lg bg-white rounded-3xl shadow-xl overflow-hidden ${(showChecklist && lastInspection) ? 'hidden' : ''}`}>
+            <div className={`w-full max-w-lg bg-white rounded-3xl shadow-xl overflow-hidden ${(showChecklist && lastInspection && isAuthorizedOfficer) ? 'hidden' : ''}`}>
                 {/* Header Status */}
                 <div className={`p-8 text-center ${statusConfig.bgColor} text-white relative shadow-inner transition-colors duration-300`}>
                     <button onClick={() => navigate(-1)} className="absolute left-4 top-4 p-2 bg-white/20 rounded-full hover:bg-white/30 transition-colors">
@@ -216,7 +218,7 @@ const PublicAssetView = () => {
                     <div className="bg-gray-50 rounded-2xl p-5 border border-gray-100 mt-4">
                         <div className="flex justify-between items-center mb-4">
                             <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider">Latest Inspection</h3>
-                            {lastInspection && (
+                            {lastInspection && isAuthorizedOfficer && (
                                 <button
                                     onClick={handleViewChecklist}
                                     className="text-xs font-bold text-brand-600 bg-brand-50 hover:bg-brand-100 px-3 py-1 rounded-full transition-colors flex items-center gap-1"
@@ -282,8 +284,8 @@ const PublicAssetView = () => {
                 </div>
             </div>
 
-            {/* Checklist View Modal or Overlay */}
-            {showChecklist && lastInspection && (
+            {/* Checklist View Modal or Overlay (Authorized Officers Only) */}
+            {showChecklist && lastInspection && isAuthorizedOfficer && (
                 <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
                     <div className="bg-white w-full max-w-lg h-[90vh] sm:h-auto sm:max-h-[90vh] rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col">
                         <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
